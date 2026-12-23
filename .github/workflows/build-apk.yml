@@ -1,3 +1,4 @@
+
 name: Build The Ocean Terminus APK
 
 on:
@@ -12,22 +13,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract Android project ZIP
-        shell: bash
+      - name: Extract Android project ZIP
         run: |
-          set -e
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+          set -euo pipefail
+          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' -print -quit)
           if [ -z "$ZIP_FILE" ]; then
-            echo "No project ZIP found in repository root."
+            echo "ZIP not found"
             exit 1
           fi
           mkdir -p extracted
           unzip -q "$ZIP_FILE" -d extracted
-          PROJECT_ROOT=$(find extracted -name settings.gradle -type f -printf '%h\\n' | head -n 1)
-          if [ -z "$PROJECT_ROOT" ]; then
-            echo "Could not find settings.gradle inside the ZIP."
+          SETTINGS_FILE=$(find extracted -type f -name settings.gradle -print -quit)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "settings.gradle not found"
             exit 1
           fi
+          PROJECT_ROOT=$(dirname "$SETTINGS_FILE")
           cp -a "$PROJECT_ROOT"/. .
           test -f app/src/main/assets/index.html
 
@@ -42,7 +43,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build APK
         run: gradle --no-daemon clean :app:assembleDebug
 
       - name: Upload APK
@@ -50,4 +51,3 @@ jobs:
         with:
           name: The-Ocean-Terminus-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
