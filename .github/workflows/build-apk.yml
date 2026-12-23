@@ -1,0 +1,53 @@
+name: Build The Ocean Terminus APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract Android project ZIP
+        shell: bash
+        run: |
+          set -e
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No project ZIP found in repository root."
+            exit 1
+          fi
+          mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
+          PROJECT_ROOT=$(find extracted -name settings.gradle -type f -printf '%h\\n' | head -n 1)
+          if [ -z "$PROJECT_ROOT" ]; then
+            echo "Could not find settings.gradle inside the ZIP."
+            exit 1
+          fi
+          cp -a "$PROJECT_ROOT"/. .
+          test -f app/src/main/assets/index.html
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle --no-daemon clean :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: The-Ocean-Terminus-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
